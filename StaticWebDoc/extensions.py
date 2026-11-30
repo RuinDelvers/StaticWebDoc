@@ -192,8 +192,13 @@ class FragmentCache(SimpleCache, HasCallables):
 	def link_to(self, template_name, display=None):
 		inpath = pathlib.Path(template_name)
 
+		if inpath.is_absolute():
+			inpath = inpath.relative_to(self.env.project.template_dir)
+
 		if inpath.suffix != SWD.TEMPLATE_EXTENSION:
-			template_name += SWD.TEMPLATE_EXTENSION
+			inpath = inpath.with_suffix(SWD.TEMPLATE_EXTENSION)
+
+		template_name = inpath.as_posix()
 
 		if display is None:
 			display = self.get_field(template_name, "name")

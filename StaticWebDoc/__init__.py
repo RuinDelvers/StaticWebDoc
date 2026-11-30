@@ -53,13 +53,6 @@ class Markupable:
 		return self.markup()
 
 
-def _link(location, display_text, class_type=""):
-	path_check = pathlib.Path(location)
-	if path_check.suffix != OUTPUT_EXTENSION:
-		location += OUTPUT_EXTENSION
-
-	return jinja2.filters.Markup(f'<a href="/document/{location}" class="{class_type}"> {display_text} </a>')
-
 def template_to_name(template_name, root=None, base_only=False):
 	p = pathlib.Path(template_name)
 
@@ -222,9 +215,8 @@ class Project:
 		self.add_global(self.current_template_path.__name__, self.current_template_path)
 		self.add_global("style", utils.style)
 		self.add_global("script", utils.script)
-		self.add_global("link", _link)
-		#self.add_global("imported_styles", self.__print_imported_styles)
-		#self.add_global("imported_scripts", self.__print_imported_scripts)
+		self.add_global("link", self.__link)
+		self.add_global("renderable", self.is_renderable_template)
 		self.add_global("markup", _get_markup)
 		self.add_global(self.pop_context_data.__name__, self.pop_context_data)
 		self.add_global(self.set_context_data.__name__, self.set_context_data)
@@ -266,6 +258,18 @@ class Project:
 	def __add_proj_fn(self, name, fn):
 		self.add_global(name, lambda *args, **kwds: fn(self, *args, **kwds))
 
+	def __link(self, location, display_text, class_type=""):
+		if not isinstance(location, pathlib.Path):
+			location = pathlib.Path(location)
+
+		if location.is_relative_to(self.template_dir):
+			location = location.relative_to(self.template_dir)
+
+		if location.suffix != OUTPUT_EXTENSION:
+			location = location.with_suffix(OUTPUT_EXTENSION)
+
+		return jinja2.filters.Markup(f'<a href="/document/{location}" class="{class_type}"> {display_text} </a>')
+
 	def template_to_outpath(self, template_name):
 		path = pathlib.Path(self.__docroot)/template_name
 		path = path.with_suffix(OUTPUT_EXTENSION)
@@ -276,6 +280,9 @@ class Project:
 	def is_renderable_template(self, template):
 		if type(template) == str:
 			template = pathlib.Path(template)
+		elif isinstance(template, pathlib.Path):
+			if template.is_absolute():
+				template = template.relative_to(self.template_dir)
 
 		return template.suffixes == [TEMPLATE_EXTENSION] and not template.is_relative_to(self.__modules)
 
